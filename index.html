@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECONET Laskin — Lämpötilahyötysuhteen laskin</title>
+    <meta name="description" content="ECONET LTO-järjestelmän lämpötilahyötysuhteen, tehojen ja nestekierron laskin sekä PDF-raportointi.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <!-- Top Navigation / Control Bar -->
+        <header class="topbar">
+            <div class="brand-zone">
+                <div class="logo-mark" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" />
+                        <path d="M2 17L12 22L22 17" />
+                        <path d="M2 12L12 17L22 12" />
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1 id="t-title">ECONET</h1>
+                    <p id="t-subtitle">Lämpötilahyötysuhteen laskin</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <button type="button" id="btn-sample" class="btn-utility" title="Täytä esimerkkimittaus">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span id="t-btn-sample">Esimerkki</span>
+                </button>
+
+                <button type="button" id="btn-reset" class="btn-utility" title="Tyhjennä kentät">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="1 4 1 10 7 10"></polyline>
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                    </svg>
+                    <span id="t-btn-reset">Tyhjennä</span>
+                </button>
+
+                <button type="button" id="btn-history" class="btn-history" title="Historia / History">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <span id="t-btn-history">Historia</span>
+                    <span id="history-count" class="history-count">0</span>
+                </button>
+
+                <div class="language-selector" role="group" aria-label="Language">
+                    <button type="button" class="lang-btn active" data-lang="fi" title="Suomi">FI</button>
+                    <button type="button" class="lang-btn" data-lang="sv" title="Svenska">SV</button>
+                    <button type="button" class="lang-btn" data-lang="en" title="English">EN</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Mobile View Switcher (visible <= 768px) -->
+        <nav id="mobile-tabs" class="mobile-tabs" aria-label="Näkymä">
+            <button type="button" class="mobile-tab active" data-tab="inputs">
+                <span id="t-tab-inputs">Mittaukset</span>
+            </button>
+            <button type="button" class="mobile-tab" data-tab="results">
+                <span id="t-tab-results">Tulokset &amp; kaavio</span>
+            </button>
+        </nav>
+
+        <!-- Main Workspace Grid -->
+        <main class="workspace" id="workspace" data-mobile-view="inputs">
+            <!-- Left Column: Input Parameters -->
+            <section class="panel control-panel" aria-labelledby="t-params-heading">
+                <div class="panel-header">
+                    <h2 id="t-params-heading">Mittausparametrit</h2>
+                    <span class="panel-meta" id="t-params-meta">TE-anturit &amp; virtaamat</span>
+                </div>
+
+                <form id="calculator-form" novalidate>
+                    <div class="input-group">
+                        <label for="target-name" id="t-target-name">Kohteen / Projektin nimi</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="target-name" placeholder="esim. As Oy Esimerkki">
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-label" id="t-air-section">Ilmapuolen mittaukset</div>
+
+                        <div class="input-group">
+                            <label for="ulko">
+                                <span id="t-ulko">Ulkoilman lämpötila (°C)</span>
+                                <span class="sensor-tag" id="s-ulko">TE00</span>
+                            </label>
+                            <div class="input-wrapper">
+                                <input type="text" inputmode="decimal" id="ulko" required placeholder="-10.5" pattern="[0-9,\.\-]*">
+                                <span class="unit">°C</span>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="tulo">
+                                <span id="t-tulo">Tuloilman lämpötila LTO jälkeen (°C)</span>
+                                <span class="sensor-tag" id="s-tulo">TE10</span>
+                            </label>
+                            <div class="input-wrapper">
+                                <input type="text" inputmode="decimal" id="tulo" required placeholder="18.0" pattern="[0-9,\.\-]*">
+                                <span class="unit">°C</span>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="poisto">
+                                <span id="t-poisto">Poistoilman lämpötila (°C)</span>
+                                <span class="sensor-tag" id="s-poisto">TE20</span>
+                            </label>
+                            <div class="input-wrapper">
+                                <input type="text" inputmode="decimal" id="poisto" required placeholder="21.0" pattern="[0-9,\.\-]*">
+                                <span class="unit">°C</span>
+                            </div>
+                        </div>
+
+                        <div class="input-group optional">
+                            <label for="jate">
+                                <span id="t-jate">Jäteilman lämpötila (°C)</span>
+                                <span class="label-right">
+                                    <span class="opt-tag" id="t-opt3">Valinnainen</span>
+                                    <span class="sensor-tag" id="s-jate">TE21</span>
+                                </span>
+                            </label>
+                            <div class="input-wrapper">
+                                <input type="text" inputmode="decimal" id="jate" placeholder="2.0" pattern="[0-9,\.\-]*">
+                                <span class="unit">°C</span>
+                            </div>
+                        </div>
+
+                        <div class="flow-group">
+                            <div class="input-group half optional">
+                                <label for="flow-tulo">
+                                    <span id="t-flowtulo">Tuloilmavirta</span>
+                                    <span class="opt-tag" id="t-opt1">Valinn.</span>
+                                </label>
+                                <div class="input-wrapper">
+                                    <input type="text" inputmode="decimal" id="flow-tulo" placeholder="0.80" pattern="[0-9,\.\-]*">
+                                    <span class="unit">m³/s</span>
+                                </div>
+                            </div>
+                            <div class="input-group half optional">
+                                <label for="flow-poisto">
+                                    <span id="t-flowpoisto">Poistoilmavirta</span>
+                                    <span class="opt-tag" id="t-opt2">Valinn.</span>
+                                </label>
+                                <div class="input-wrapper">
+                                    <input type="text" inputmode="decimal" id="flow-poisto" placeholder="1.00" pattern="[0-9,\.\-]*">
+                                    <span class="unit">m³/s</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="flow-ratio-hint" class="inline-hint hidden"></div>
+
+                        <label class="checkbox-card" for="use-humidity">
+                            <input type="checkbox" id="use-humidity" class="custom-checkbox">
+                            <span class="checkbox-text">
+                                <span id="t-humidity-q" class="checkbox-title">Huomioidaanko ilmapuolen kosteusarvot?</span>
+                                <span id="t-humidity-sub" class="checkbox-desc">Kuivaprosessissa ei tarvita — laskee hyötysuhteen ja tehot entalpian kautta</span>
+                            </span>
+                        </label>
+
+                        <div id="humidity-inputs" class="hidden-inputs">
+                            <div class="flow-group">
+                                <div class="input-group half">
+                                    <label for="rh-ulko">
+                                        <span id="t-rh-ulko">Ulkoilman kosteus</span>
+                                        <span class="sensor-tag" id="s-rh-ulko">RH00</span>
+                                    </label>
+                                    <div class="input-wrapper">
+                                        <input type="text" inputmode="decimal" id="rh-ulko" placeholder="85" pattern="[0-9,\.\-]*">
+                                        <span class="unit">%</span>
+                                    </div>
+                                </div>
+                                <div class="input-group half">
+                                    <label for="rh-tulo">
+                                        <span id="t-rh-tulo">Tuloilman kosteus</span>
+                                        <span class="sensor-tag" id="s-rh-tulo">RH10</span>
+                                    </label>
+                                    <div class="input-wrapper">
+                                        <input type="text" inputmode="decimal" id="rh-tulo" placeholder="11" pattern="[0-9,\.\-]*">
+                                        <span class="unit">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flow-group">
+                                <div class="input-group half">
+                                    <label for="rh-poisto">
+                                        <span id="t-rh-poisto">Poistoilman kosteus</span>
+                                        <span class="sensor-tag" id="s-rh-poisto">RH20</span>
+                                    </label>
+                                    <div class="input-wrapper">
+                                        <input type="text" inputmode="decimal" id="rh-poisto" placeholder="40" pattern="[0-9,\.\-]*">
+                                        <span class="unit">%</span>
+                                    </div>
+                                </div>
+                                <div class="input-group half optional">
+                                    <label for="rh-jate">
+                                        <span id="t-rh-jate">Jäteilman kosteus</span>
+                                        <span class="label-right">
+                                            <span class="opt-tag" id="t-opt6">Valinn.</span>
+                                            <span class="sensor-tag" id="s-rh-jate">RH21</span>
+                                        </span>
+                                    </label>
+                                    <div class="input-wrapper">
+                                        <input type="text" inputmode="decimal" id="rh-jate" placeholder="95" pattern="[0-9,\.\-]*">
+                                        <span class="unit">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="enthalpy-hint" class="inline-hint hidden"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <label class="checkbox-card" for="use-liquid">
+                            <input type="checkbox" id="use-liquid" class="custom-checkbox">
+                            <span class="checkbox-text">
+                                <span id="t-liquid-q" class="checkbox-title">Lisätäänkö järjestelmään ulkoista energiaa?</span>
+                                <span id="t-liquid-sub" class="checkbox-desc">Aktivoi nestepiirin TE40/TE41/TE42-mittaukset</span>
+                            </span>
+                        </label>
+
+                        <div id="liquid-inputs" class="hidden-inputs">
+                            <div class="input-group">
+                                <label for="gt40">
+                                    <span id="t-gt40">Nestelämpötila tuloilmapatteri meno TE40 (°C)</span>
+                                    <span class="sensor-tag" id="s-gt40">TE40</span>
+                                </label>
+                                <div class="input-wrapper">
+                                    <input type="text" inputmode="decimal" id="gt40" placeholder="25.0" pattern="[0-9,\.\-]*">
+                                    <span class="unit">°C</span>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="gt41">
+                                    <span id="t-gt41">Nestelämpötila tuloilmapatteri paluu TE41 (°C)</span>
+                                    <span class="sensor-tag" id="s-gt41">TE41</span>
+                                </label>
+                                <div class="input-wrapper">
+                                    <input type="text" inputmode="decimal" id="gt41" placeholder="20.0" pattern="[0-9,\.\-]*">
+                                    <span class="unit">°C</span>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="gt42">
+                                    <span id="t-gt42">Nestelämpötila poistoilmapatteri paluu TE42 (°C)</span>
+                                    <span class="sensor-tag" id="s-gt42">TE42</span>
+                                </label>
+                                <div class="input-wrapper">
+                                    <input type="text" inputmode="decimal" id="gt42" placeholder="15.0" pattern="[0-9,\.\-]*">
+                                    <span class="unit">°C</span>
+                                </div>
+                            </div>
+
+                            <div class="flow-group">
+                                <div class="input-group half optional">
+                                    <label for="flow-liquid">
+                                        <span id="t-liquid-flow">Nestevirta</span>
+                                        <span class="opt-tag" id="t-opt4">Valinn.</span>
+                                    </label>
+                                    <div class="input-wrapper">
+                                        <input type="text" inputmode="decimal" id="flow-liquid" placeholder="0.50" pattern="[0-9,\.\-]*">
+                                        <span class="unit">l/s</span>
+                                    </div>
+                                </div>
+                                <div class="input-group half optional">
+                                    <label for="eg-pct">
+                                        <span id="t-eg-pct">EG pitoisuus</span>
+                                        <span class="opt-tag" id="t-opt5">Valinn.</span>
+                                    </label>
+                                    <div class="input-wrapper">
+                                        <input type="text" inputmode="decimal" id="eg-pct" placeholder="30" pattern="[0-9,\.\-]*">
+                                        <span class="unit">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="glycol-hint" class="inline-hint hidden"></div>
+                        </div>
+                    </div>
+
+                    <div id="form-error" class="form-error hidden" role="alert"></div>
+
+                    <button type="submit" class="btn-primary">
+                        <span id="t-submit">Laske Hyötysuhde</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12H19" />
+                            <path d="M12 5L19 12L12 19" />
+                        </svg>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Right Column: Live Telemetry, Schematic & Results -->
+            <section class="telemetry-stage">
+                <!-- Primary Efficiency KPI Strip -->
+                <div class="kpi-grid">
+                    <div class="kpi-card tulo">
+                        <div class="kpi-top">
+                            <h3 id="t-res1">Tuloilman hyötysuhde</h3>
+                            <span id="tulo-status" class="status-text muted">—</span>
+                        </div>
+                        <div class="value-wrapper">
+                            <span id="tulo-result" class="kpi-value">0.0</span><span class="percent">%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div id="tulo-bar" class="progress-fill"></div>
+                        </div>
+                        <div id="tulo-temp-ref" class="kpi-ref hidden">
+                            <span id="t-tulo-temp-ref" class="kpi-ref-label">Lämpötilahyötysuhde (ΔT, viitt.)</span>
+                            <span id="tulo-temp-ref-val" class="kpi-ref-val">— %</span>
+                        </div>
+                    </div>
+
+                    <div id="poisto-card" class="kpi-card poisto">
+                        <div class="kpi-top">
+                            <h3 id="t-res2">Poistoilman hyötysuhde</h3>
+                            <span id="poisto-status" class="status-text muted">—</span>
+                        </div>
+                        <div class="value-wrapper">
+                            <span id="poisto-result" class="kpi-value">—</span><span class="percent" id="poisto-percent-unit"></span>
+                        </div>
+                        <div class="progress-bar">
+                            <div id="poisto-bar" class="progress-fill"></div>
+                        </div>
+                        <div id="poisto-temp-ref" class="kpi-ref hidden">
+                            <span id="t-poisto-temp-ref" class="kpi-ref-label">Lämpötilahyötysuhde (ΔT, viitt.)</span>
+                            <span id="poisto-temp-ref-val" class="kpi-ref-val">— %</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Vector Process Schematic -->
+                <div class="panel schematic-panel">
+                    <div class="panel-header">
+                        <h2 id="t-schematic-title">Järjestelmäkaavio &amp; anturiarvot</h2>
+                        <span class="panel-meta" id="schematic-target-label">—</span>
+                    </div>
+                    <div id="schematic-viewport" class="schematic-viewport">
+                        <!-- Crisp SVG schematic injected by app.js -->
+                    </div>
+                </div>
+
+                <!-- Air Side Enthalpy & Moisture States (visible when humidity active) -->
+                <div id="enthalpy-section" class="panel enthalpy-panel hidden">
+                    <div class="power-panel-head">
+                        <h3 id="t-enthalpy-otsikko">Ilmapuolen entalpia &amp; kosteussisältö</h3>
+                        <span class="panel-meta" id="t-enthalpy-meta">Entalpia (h) · Kosteus (x)</span>
+                    </div>
+                    <div class="enthalpy-grid" id="enthalpy-grid"></div>
+                </div>
+
+                <!-- Power & Energy Balance Section -->
+                <div id="power-section" class="power-grid hidden">
+                    <div id="tulo-teho-container" class="panel power-panel hidden">
+                        <div class="power-panel-head">
+                            <h3 id="t-tulo-patteri-otsikko">Tuloilmapatterin tehot</h3>
+                            <span id="tulo-balance-badge" class="balance-badge"></span>
+                        </div>
+                        <div class="power-pair">
+                            <div id="tulo-ilma-teho-card" class="power-metric">
+                                <span id="t-res-tulo-ilma-teho" class="power-label">Ilmapuoli</span>
+                                <div class="power-val-row">
+                                    <span id="tulo-ilma-teho-result" class="power-val">-</span>
+                                    <span class="power-unit">kW</span>
+                                </div>
+                            </div>
+                            <div id="tulo-neste-teho-card" class="power-metric">
+                                <span id="t-res-tulo-neste-teho" class="power-label">Nestepuoli</span>
+                                <div class="power-val-row">
+                                    <span id="tulo-neste-teho-result" class="power-val">-</span>
+                                    <span class="power-unit">kW</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="poisto-teho-container" class="panel power-panel hidden">
+                        <div class="power-panel-head">
+                            <h3 id="t-poisto-patteri-otsikko">Poistoilmapatterin tehot</h3>
+                            <span id="poisto-balance-badge" class="balance-badge"></span>
+                        </div>
+                        <div class="power-pair">
+                            <div id="poisto-ilma-teho-card" class="power-metric">
+                                <span id="t-res-poisto-ilma-teho" class="power-label">Ilmapuoli</span>
+                                <div class="power-val-row">
+                                    <span id="poisto-ilma-teho-result" class="power-val">-</span>
+                                    <span class="power-unit">kW</span>
+                                </div>
+                            </div>
+                            <div id="poisto-neste-teho-card" class="power-metric">
+                                <span id="t-res-poisto-neste-teho" class="power-label">Nestepuoli</span>
+                                <div class="power-val-row">
+                                    <span id="poisto-neste-teho-result" class="power-val">-</span>
+                                    <span class="power-unit">kW</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="ulkoinen-teho-container" class="panel power-panel power-external hidden">
+                        <div class="power-panel-head">
+                            <h3 id="t-ulkoinen-teho-otsikko">Ulkoisen energian teho</h3>
+                        </div>
+                        <div class="power-val-row">
+                            <span id="ulkoinen-teho-result" class="power-val">-</span>
+                            <span class="power-unit">kW</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Bar -->
+                <div id="result-container" class="action-bar hidden">
+                    <button type="button" id="btn-save" class="btn-action btn-save">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        <span id="t-btn-save">Tallenna</span>
+                    </button>
+
+                    <button type="button" id="btn-pdf" class="btn-action btn-pdf">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                        <span id="t-btn-pdf">Lataa PDF</span>
+                    </button>
+
+                    <button type="button" id="btn-email" class="btn-action btn-email">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                        </svg>
+                        <span id="t-btn-email">Sähköposti</span>
+                    </button>
+
+                    <button type="button" id="btn-copy" class="btn-action btn-copy">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span id="t-btn-copy">Kopioi</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- History Modal -->
+    <div id="history-modal" class="modal" aria-hidden="true" role="dialog" aria-labelledby="t-history-title">
+        <div class="modal-backdrop" id="history-backdrop"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="t-history-title">Tallennushistoria</h2>
+                    <p id="t-history-sub" class="modal-subtitle">Aiemmin tallennetut mittauspöytäkirjat</p>
+                </div>
+                <button type="button" id="btn-close-history" class="btn-close" aria-label="Close">&times;</button>
+            </div>
+            <div id="history-list" class="history-list"></div>
+            <div class="modal-actions">
+                <button type="button" id="btn-clear-history" class="btn-danger-outline">
+                    <span id="t-clear-history">Tyhjennä historia</span>
+                </button>
+                <button type="button" id="btn-export-csv" class="btn-success-outline">
+                    <span id="t-export-csv">Lataa CSV</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="app.js"></script>
+</body>
+
+</html>
